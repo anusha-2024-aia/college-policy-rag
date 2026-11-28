@@ -10,19 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=JetBrains+Mono:wght@100..900&display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries">
-  // Auto-initialize authentication & views on startup
-  window.addEventListener('DOMContentLoaded', async () => {
-    updateAuthUI();
-    if (!window.authToken) {
-      // Auto-authenticate default demo user in DEMO_MODE
-      await quickFillLogin('admin', 'admin123');
-    } else {
-      await loadDocumentLibrary();
-      await loadEvaluationSummary();
-    }
-  });
-</script>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 <script id="tailwind-config">
     tailwind.config = {
       darkMode: "class",
@@ -289,10 +277,6 @@
 
 <!-- ==================== VIEW 1: DASHBOARD ==================== -->
 <div id="view-1" class="page-view flex-1 flex flex-col pl-64 h-screen overflow-hidden">
-<!-- ==================== SIDEBAR ==================== -->
-
-<!-- ==================== MAIN CONTENT WRAPPER ==================== -->
-<div class="flex-1 flex flex-col pl-64 h-screen overflow-hidden">
 <!-- Top Extended Nav Header -->
 <header class="docked full-width top-0 h-14 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 shrink-0 z-20">
 <!-- Left: Breadcrumbs & Search -->
@@ -485,10 +469,10 @@
 </div>
 </div>
 <div class="flex items-center gap-2 shrink-0">
-<button class="h-8 px-3 rounded bg-surface-container-lowest border border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7] text-label-md font-label-md font-medium transition-colors">
+<button onclick="switchPage(3);" class="h-8 px-3 rounded bg-surface-container-lowest border border-[#FDE68A] text-[#B45309] hover:bg-[#FEF3C7] text-label-md font-label-md font-medium transition-colors cursor-pointer">
             Inspect Side-by-Side Diff
           </button>
-<button class="h-8 px-3 rounded bg-[#B45309] text-white hover:bg-[#92400E] text-label-md font-label-md font-medium transition-colors">
+<button onclick="switchPage(3);" class="h-8 px-3 rounded bg-[#B45309] text-white hover:bg-[#92400E] text-label-md font-label-md font-medium transition-colors cursor-pointer">
             Resolve Conflict
           </button>
 </div>
@@ -685,7 +669,7 @@
 <h2 class="text-headline-sm font-headline-sm text-on-surface">Recent Evaluation Benchmark Summary</h2>
 <p class="text-body-sm font-body-sm text-on-surface-variant">Validated against KVIT Golden Evaluation Set (120 curated multi-turn legal queries).</p>
 </div>
-<button class="h-8 px-3 rounded bg-surface-container-low hover:bg-surface-container border border-outline-variant text-label-md font-label-md text-primary font-medium flex items-center gap-1.5 transition-colors">
+<button onclick="runEvaluationSuite();" class="h-8 px-3 rounded bg-surface-container-low hover:bg-surface-container border border-outline-variant text-label-md font-label-md text-primary font-medium flex items-center gap-1.5 transition-colors cursor-pointer">
 <span class="material-symbols-outlined text-[16px]">play_arrow</span>
               Run Benchmark Suite
             </button>
@@ -903,10 +887,10 @@
 <!-- Suggested query chips -->
 <div class="mt-4 pt-3 border-t border-outline-variant/40 flex flex-wrap items-center gap-2">
 <span class="font-label-sm text-label-sm text-outline">Suggested queries:</span>
-<button onclick="executeAsk(\'What is the attendance requirement?\');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What is the attendance requirement?</button>
-<button onclick="executeAsk(\'What are the hostel rules?\');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What are the hostel rules?</button>
-<button onclick="executeAsk(\'What is the examination eligibility policy?\');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What is the examination eligibility policy?</button>
-<button onclick="executeAsk(\'Has the policy changed between versions?\');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">Has the policy changed between versions?</button>
+<button onclick="executeAsk('What is the attendance requirement?');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What is the attendance requirement?</button>
+<button onclick="executeAsk('What are the hostel rules?');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What are the hostel rules?</button>
+<button onclick="executeAsk('What is the examination eligibility policy?');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">What is the examination eligibility policy?</button>
+<button onclick="executeAsk('Has the policy changed between versions?');" class="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border border-outline-variant transition-colors cursor-pointer">Has the policy changed between versions?</button>
 </div>
 </div>
 <!-- 2. Synthesized Answer Workspace -->
@@ -1228,10 +1212,6 @@
 
 <!-- ==================== VIEW 3: POLICY CHANGE INTELLIGENCE ==================== -->
 <div id="view-3" class="page-view flex-1 flex flex-col pl-64 h-screen overflow-hidden hidden bg-background">
-<!-- ==================== SIDE NAVBAR (FROM SHARED COMPONENTS JSON) ==================== -->
-
-<!-- ==================== MAIN WORKBENCH CONTENT CANVAS ==================== -->
-<div class="ml-64 flex-1 flex flex-col h-screen overflow-hidden bg-background">
 <!-- Extended TopNavBar (as configured in JSON) -->
 <header class="docked full-width top-0 h-14 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 flex-shrink-0 z-20">
 <!-- Left side: Breadcrumb & Workspace context -->
@@ -1988,12 +1968,6 @@
 
 <!-- ==================== VIEW 5: EVALUATIONS & BENCHMARKS ==================== -->
 <div id="view-5" class="page-view flex-1 flex flex-col pl-64 h-screen overflow-hidden hidden bg-background">
-<!-- Application Shell Wrapper -->
-<div class="flex h-screen w-full overflow-hidden">
-<!-- Shared Component: SideNavBar -->
-
-<!-- Main Content Area with Docked Header -->
-<div class="flex-1 flex flex-col ml-64 overflow-hidden">
 <!-- Shared Component: TopNavBar -->
 <header class="docked full-width top-0 h-14 border-b border-outline-variant bg-surface-container-lowest z-20 flex justify-between items-center w-full px-6 flex-shrink-0">
 <!-- Search bar on left -->
@@ -2354,10 +2328,6 @@
 
 <!-- ==================== VIEW 6: SYSTEM HEALTH ==================== -->
 <div id="view-6" class="page-view flex-1 flex flex-col pl-64 h-screen overflow-hidden hidden bg-background">
-<!-- SideNavBar Anchor -->
-
-<!-- Main Canvas Container -->
-<div class="flex-1 ml-64 flex flex-col h-screen overflow-hidden bg-background">
 <!-- TopNavBar Anchor -->
 <header class="flex justify-between items-center w-full h-14 px-6 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline shrink-0 z-20">
 <!-- Left: Breadcrumb / Scope Search -->
@@ -2872,14 +2842,6 @@
 
 <!-- ==================== VIEW 7: ABOUT & ARCHITECTURE ==================== -->
 <div id="view-7" class="page-view flex-1 flex flex-col pl-64 h-screen overflow-hidden hidden bg-background">
-<!-- ========================================== -->
-<!-- SIDE NAVIGATION (From Shared Components JSON) -->
-<!-- ========================================== -->
-
-<!-- ========================================== -->
-<!-- MAIN WORKBENCH CANVAS (Offset by 64 / 256px)-->
-<!-- ========================================== -->
-<div class="flex-1 ml-64 flex flex-col h-screen overflow-hidden">
 <!-- TopNavBar (Extended Component from JSON) -->
 <header class="docked full-width top-0 h-14 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-6 shrink-0 z-20">
 <!-- Breadcrumb & Search -->
@@ -3533,15 +3495,15 @@
       </div>
       <p class="text-[12px] text-outline">Click an account to prefill credentials and authenticate via server-side JWT:</p>
       <div id="demo-accounts-grid" class="grid grid-cols-3 gap-2">
-        <button type="button" onclick="quickFillLogin('student', 'student123');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
+        <button type="button" onclick="quickFillLogin('student', 'StudentPass2026!');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
           <div class="font-semibold text-label-sm text-on-surface group-hover:text-primary">Student</div>
           <div class="text-[10px] text-outline">Public files</div>
         </button>
-        <button type="button" onclick="quickFillLogin('faculty', 'faculty123');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
+        <button type="button" onclick="quickFillLogin('faculty', 'FacultyPass2026!');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
           <div class="font-semibold text-label-sm text-on-surface group-hover:text-primary">Faculty</div>
           <div class="text-[10px] text-outline">Exam keys</div>
         </button>
-        <button type="button" onclick="quickFillLogin('admin', 'admin123');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
+        <button type="button" onclick="quickFillLogin('admin', 'AdminPass2026!');" class="p-2 rounded border border-outline-variant hover:border-primary hover:bg-surface-container text-center cursor-pointer group">
           <div class="font-semibold text-label-sm text-on-surface group-hover:text-primary">Admin</div>
           <div class="text-[10px] text-outline">All &amp; salaries</div>
         </button>
@@ -3657,10 +3619,16 @@
     });
   }
 
+  const DEMO_PASSWORDS = {
+    student: 'StudentPass2026!',
+    faculty: 'FacultyPass2026!',
+    admin: 'AdminPass2026!'
+  };
+
   async function selectRole(roleName) {
     const clean = roleName.toLowerCase().trim();
-    // In DEMO_MODE, authenticate directly using seeded account credentials
-    await quickFillLogin(clean, clean + '123');
+    const pwd = DEMO_PASSWORDS[clean] || 'StudentPass2026!';
+    await quickFillLogin(clean, pwd);
   }
 
   async function loadDocumentLibrary() {
@@ -3864,33 +3832,6 @@
       history.pushState(null, null, PAGE_HASHES[pageNumber]);
     }
     window.scrollTo(0, 0);
-  }
-
-  // 2. Global Role Switcher
-  function selectRole(roleName) {
-    const clean = roleName.toLowerCase().trim();
-    window.currentRole = clean;
-    
-    // Update active role labels in topbars
-    document.querySelectorAll('.active-role-label').forEach(el => {
-      el.innerText = roleName;
-    });
-    
-    // Update top role simulator buttons in View 1
-    document.querySelectorAll('[aria-label="Demo Role Simulator"] button').forEach(btn => {
-      if (btn.innerText.trim().toLowerCase() === clean) {
-        btn.className = 'px-2.5 py-0.5 text-label-sm font-label-sm rounded bg-primary text-on-primary font-semibold shadow-sm';
-      } else {
-        btn.className = 'px-2 py-0.5 text-label-sm font-label-sm rounded text-on-surface-variant hover:text-on-surface';
-      }
-    });
-    
-    console.log(`[Role Simulation] Active role set to: ${clean}`);
-  }
-
-  function toggleRoleDropdown() {
-    const modal = document.getElementById('role-modal');
-    if (modal) modal.classList.toggle('hidden');
   }
 
   // 3. Hero Search & Inquiries
@@ -4541,10 +4482,18 @@
   }
 
   // Initialize on load
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     const cfgUrlInput = document.getElementById('cfg-backend-url');
     if (cfgUrlInput && window.backendBaseUrl) {
       cfgUrlInput.value = window.backendBaseUrl;
+    }
+    updateAuthUI();
+    if (!window.authToken) {
+      try {
+        await quickFillLogin('admin', 'AdminPass2026!');
+      } catch (e) {
+        console.warn('Initial auto-login fallback:', e);
+      }
     }
     const initialPage = HASH_TO_PAGE[window.location.hash] || 1;
     switchPage(initialPage);
