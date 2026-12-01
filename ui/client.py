@@ -51,6 +51,11 @@ class GatewayTimeoutError(APIClientError):
     pass
 
 
+class AuthenticationError(APIClientError):
+    """Raised when backend rejects missing or invalid JWT credentials (HTTP 401)."""
+    pass
+
+
 def format_conflict_markdown(conf: Any) -> str:
     """Format a PolicyConflict model or dictionary into clean Markdown for UI alerts."""
     if hasattr(conf, "model_dump"):
@@ -187,10 +192,47 @@ class BackendAPIClient:
         self,
         base_url: Optional[str] = None,
         timeout: float = 45.0,
+        auth_token: Optional[str] = None,
     ):
         resolved_url = base_url or os.getenv("BACKEND_API_URL", "http://127.0.0.1:8000")
         self.base_url = resolved_url.rstrip("/")
         self.timeout = timeout
+        self.auth_token = auth_token
+
+    def login(self, username: str, password: str) -> dict[str, Any]:
+        """Authenticate against POST /auth/login and store the returned JWT access token."""
+        url = f"{self.base_url}/auth/login"
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.post(url, json={"username": username, "password": password})
+            if resp.status_code == 200:
+                data = resp.json()
+                self.auth_token = data.get("access_token")
+                return data
+            if resp.status_code in (401, 403):
+                detail = resp.json().get("detail", "Invalid username or password.")
+                raise AuthenticationError(detail)
+            if resp.status_code == 429:
+                detail = resp.json().get("detail", "Too many login attempts. Please retry shortly.")
+                raise RateLimitError(detail)
+            resp.raise_for_status()
+            raise APIClientError(f"Unexpected authentication status code: {resp.status_code}")
+        except httpx.HTTPStatusError as exc:
+            raise APIClientError(f"Authentication failed with HTTP {exc.response.status_code}.") from exc
+        except httpx.ConnectError as exc:
+            raise BackendConnectionError(
+                f"Could not connect to Document RAG backend at {self.base_url}. "
+                "Please verify the FastAPI server is running."
+            ) from exc
+        except httpx.TimeoutException as exc:
+            raise BackendConnectionError(
+                f"Authentication request timed out after {self.timeout}s."
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise BackendConnectionError(
+                f"Connection to {self.base_url} failed or was closed ({exc}). "
+                "Verify FastAPI is running on that host/port (e.g., 127.0.0.1:8080)."
+            ) from exc
 
     def ask(
         self,
@@ -201,6 +243,7 @@ class BackendAPIClient:
         version_aware: bool = True,
         include_diagnostics: bool = False,
         abstention_threshold: Optional[float] = None,
+        auth_token: Optional[str] = None,
     ) -> AskResponse:
         """Send question to POST /ask and return structured AskResponse."""
         url = f"{self.base_url}/ask"
@@ -215,13 +258,22 @@ class BackendAPIClient:
         if abstention_threshold is not None:
             payload["abstention_threshold"] = abstention_threshold
 
+        token = auth_token or self.auth_token
+        post_kwargs: dict[str, Any] = {"json": payload}
+        if token:
+            post_kwargs["headers"] = {"Authorization": f"Bearer {token}"}
+
         try:
             with httpx.Client(timeout=self.timeout) as client:
-                resp = client.post(url, json=payload)
+                resp = client.post(url, **post_kwargs)
 
             if resp.status_code == 200:
                 data = resp.json()
                 return AskResponse.model_validate(data)
+
+            elif resp.status_code == 401:
+                detail = resp.json().get("detail", "Missing or invalid Bearer authentication token.")
+                raise AuthenticationError(f"Authentication required: {detail}")
 
             elif resp.status_code == 422:
                 detail = resp.json().get("detail", "Invalid input parameters.")
@@ -243,6 +295,10 @@ class BackendAPIClient:
                 resp.raise_for_status()
                 raise APIClientError(f"Unexpected status code: {resp.status_code}")
 
+        except httpx.HTTPStatusError as exc:
+            logger.error("HTTP status error during request to %s: %s", url, exc)
+            raise APIClientError(f"Backend returned HTTP {exc.response.status_code}.") from exc
+
         except httpx.ConnectError as exc:
             logger.error("Failed to connect to backend at %s: %s", url, exc)
             raise BackendConnectionError(
@@ -258,4 +314,7 @@ class BackendAPIClient:
 
         except httpx.HTTPError as exc:
             logger.error("HTTP error during request to %s: %s", url, exc)
-            raise APIClientError(f"HTTP communication error: {exc}") from exc
+            raise BackendConnectionError(
+                f"Connection to {self.base_url} failed or was closed ({exc}). "
+                "Please verify the FastAPI server is running on this port (e.g., 127.0.0.1:8080)."
+            ) from exc

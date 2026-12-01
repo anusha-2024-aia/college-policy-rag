@@ -18,6 +18,7 @@ import streamlit as st
 
 from ui.client import (
     BackendAPIClient,
+    AuthenticationError,
     BackendConnectionError,
     APIValidationError,
     RateLimitError,
@@ -32,6 +33,35 @@ from ui.client import (
     get_database_document_summary,
     inspect_pdf_bytes,
 )
+
+
+def _resolve_default_backend_url() -> str:
+    """Resolve the active FastAPI backend URL from env, live local ports, or .env."""
+    env_url = os.getenv("BACKEND_API_URL")
+    if env_url:
+        return env_url.rstrip("/")
+
+    for candidate in ("http://127.0.0.1:8080", "http://127.0.0.1:8005", "http://127.0.0.1:8000"):
+        try:
+            resp = requests.get(f"{candidate}/health", timeout=0.35)
+            if resp.status_code == 200:
+                return candidate
+        except Exception:
+            continue
+
+    env_path = Path(_project_root) / ".env"
+    if env_path.exists():
+        try:
+            for line in env_path.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if stripped.startswith("BACKEND_API_URL="):
+                    val = stripped.split("=", 1)[1].strip().strip('"').strip("'")
+                    if val:
+                        return val.rstrip("/")
+        except Exception:
+            pass
+
+    return "http://127.0.0.1:8080"
 
 # Page configuration
 st.set_page_config(
@@ -54,36 +84,72 @@ st.markdown(
 st.sidebar.title("🏛️ Document RAG")
 st.sidebar.subheader("System Configuration")
 
-default_api_base_url = os.getenv("BACKEND_API_URL", "http://127.0.0.1:8000")
+default_api_base_url = _resolve_default_backend_url()
 api_base_url = st.sidebar.text_input(
     "Backend API Base URL",
     value=default_api_base_url,
-    help="Target FastAPI service address",
+    help="Target FastAPI service address (e.g., http://127.0.0.1:8080)",
 )
 
 # Server health & cold-start status check
+backend_online = False
 try:
     health_resp = requests.get(f"{api_base_url.rstrip('/')}/health", timeout=1.5)
     if health_resp.status_code == 200:
+        backend_online = True
         st.sidebar.success("● Backend Connected (Online)")
     else:
         st.sidebar.warning(f"⚠️ Backend status {health_resp.status_code}")
 except Exception:
-    st.sidebar.info("⏳ **Waking Backend Server...** Free cloud instances sleep after inactivity. Please allow 15–30s on first load.")
+    is_local = "127.0.0.1" in api_base_url or "localhost" in api_base_url
+    if is_local:
+        st.sidebar.error(
+            f"🔌 **Backend Not Reachable** at `{api_base_url}`.\n\n"
+            "Start FastAPI in another terminal:\n"
+            "`python -m uvicorn app.main:app --host 127.0.0.1 --port 8080 --reload`"
+        )
+    else:
+        st.sidebar.info("⏳ **Waking Backend Server...** Free cloud instances sleep after inactivity. Please allow 15–30s on first load.")
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("User Identity & Access")
 
-selected_role = st.sidebar.selectbox(
-    "Simulated Access Role",
-    options=["student", "faculty", "admin"],
-    index=0,
-    help="Governs SQL-level document filtering based on document allowed_roles",
-)
+if st.session_state.get("auth_token"):
+    auth_user = st.session_state.get("auth_username", "user")
+    selected_role = st.session_state.get("auth_role", "student")
+    st.sidebar.success(f"🔓 Signed in as **`{auth_user}`** (`{selected_role.upper()}`)")
+    if st.sidebar.button("Sign Out", use_container_width=True):
+        st.session_state.pop("auth_token", None)
+        st.session_state.pop("auth_role", None)
+        st.session_state.pop("auth_username", None)
+        st.rerun()
+else:
+    selected_role = st.sidebar.selectbox(
+        "Simulated Access Role",
+        options=["student", "faculty", "admin"],
+        index=0,
+        help="Governs SQL-level document filtering based on document allowed_roles",
+    )
+    with st.sidebar.form("streamlit_login_form"):
+        login_user = st.text_input("Username", placeholder="student / faculty / admin")
+        login_pass = st.text_input("Password", type="password")
+        login_submit = st.form_submit_button("Sign In", use_container_width=True)
+    if login_submit:
+        if not login_user or not login_pass:
+            st.sidebar.warning("Enter both username and password.")
+        else:
+            try:
+                auth_data = BackendAPIClient(base_url=api_base_url).login(login_user.strip(), login_pass)
+                st.session_state["auth_token"] = auth_data["access_token"]
+                st.session_state["auth_role"] = auth_data["role"]
+                st.session_state["auth_username"] = auth_data["username"]
+                st.rerun()
+            except APIClientError as exc:
+                st.sidebar.error(f"Login failed: {exc}")
 
 st.sidebar.caption(
-    "🔒 **Demonstration Interface**: The role selector simulates permissions for testing and demonstration. "
-    "In a production environment, user roles must be verified server-side through cryptographically authenticated identity (e.g. SSO / OAuth2)."
+    "🔒 **JWT Authentication**: Queries to `/ask` require a signed JWT Bearer token issued via `/auth/login`. "
+    "The user role is derived strictly from the verified token."
 )
 
 st.sidebar.markdown("---")
@@ -183,7 +249,10 @@ with tab_assistant:
             st.markdown(user_query)
 
         # Call Backend Client
-        client = BackendAPIClient(base_url=api_base_url)
+        client = BackendAPIClient(
+            base_url=api_base_url,
+            auth_token=st.session_state.get("auth_token"),
+        )
         with st.chat_message("assistant"):
             with st.spinner("Searching authorized policies and generating answer..."):
                 try:
@@ -251,6 +320,8 @@ with tab_assistant:
                             )
                             st.caption("🔒 Security Note: Diagnostics counts reflect only documents authorized for your active role.")
 
+                except AuthenticationError as exc:
+                    st.error(f"🔐 **Authentication Required**: {exc} Sign in using the sidebar first.")
                 except BackendConnectionError as exc:
                     st.error(f"🔌 **Backend Connection Error**: {exc}")
                 except APIValidationError as exc:

@@ -635,5 +635,51 @@ def test_download_ui_zip_endpoint():
     assert len(resp.content) > 3000000
 
 
+def test_client_login_and_bearer_token_propagation(monkeypatch):
+    """Verify BackendAPIClient.login stores JWT token and sends Bearer Authorization header on ask."""
+    from ui.client import AuthenticationError
+
+    def mock_post(self, url, **kwargs):
+        if url.endswith("/auth/login"):
+            assert kwargs["json"] == {"username": "student", "password": "secret"}
+            return httpx.Response(
+                status_code=200,
+                json={"access_token": "jwt-token-123", "role": "student", "username": "student"},
+            )
+        assert url == "http://127.0.0.1:8080/ask"
+        assert kwargs["headers"]["Authorization"] == "Bearer jwt-token-123"
+        return httpx.Response(
+            status_code=200,
+            json={
+                "question": "test",
+                "answer": "ok",
+                "citations": [],
+                "passages": [],
+                "abstained": False,
+                "has_policy_conflict": False,
+            },
+        )
+
+    monkeypatch.setattr(httpx.Client, "post", mock_post)
+
+    client = BackendAPIClient("http://127.0.0.1:8080")
+    auth_data = client.login("student", "secret")
+    assert auth_data["role"] == "student"
+    assert client.auth_token == "jwt-token-123"
+
+    resp = client.ask("test", role="student")
+    assert resp.answer == "ok"
+
+    # Also verify HTTP 401 raises AuthenticationError
+    monkeypatch.setattr(
+        httpx.Client,
+        "post",
+        lambda self, url, **kwargs: httpx.Response(status_code=401, json={"detail": "Missing token"}),
+    )
+    with pytest.raises(AuthenticationError, match="Missing token"):
+        client.ask("test", role="student")
+
+
+
 
 
