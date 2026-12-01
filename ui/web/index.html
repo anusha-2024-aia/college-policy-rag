@@ -3527,6 +3527,16 @@
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  function openAuthModal() {
+    const modal = document.getElementById('auth-modal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeAuthModal() {
+    const modal = document.getElementById('auth-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
   function toggleAuthModal() {
     const modal = document.getElementById('auth-modal');
     if (modal) modal.classList.toggle('hidden');
@@ -3584,7 +3594,7 @@
       localStorage.setItem('kvit_username', data.username);
 
       updateAuthUI();
-      toggleAuthModal();
+      closeAuthModal();
 
       // Refresh active views
       await loadDocumentLibrary();
@@ -3790,7 +3800,9 @@
     "#policy-change": 3,
     "#policy_change": 3,
     "#policy%20change": 3,
+    "#policy change": 3,
     "#change": 3,
+    "#diff": 3,
     "#document-library": 4,
     "#document_library": 4,
     "#documents": 4,
@@ -3805,8 +3817,29 @@
     "#about": 7
   };
 
+  function resolvePageFromUrl() {
+    try {
+      const hash = decodeURIComponent(window.location.hash || '').toLowerCase();
+      const path = decodeURIComponent(window.location.pathname || '').toLowerCase();
+      const combined = `${hash} ${path}`.trim();
+
+      if (!combined || combined === '#' || combined === '/') return 1;
+      if (HASH_TO_PAGE[hash]) return HASH_TO_PAGE[hash];
+      if (combined.includes('ask')) return 2;
+      if (combined.includes('change') || combined.includes('diff') || combined.includes('version')) return 3;
+      if (combined.includes('doc') || combined.includes('librar') || combined.includes('corpus')) return 4;
+      if (combined.includes('eval') || combined.includes('benchmark') || combined.includes('metric')) return 5;
+      if (combined.includes('health') || combined.includes('system') || combined.includes('infra')) return 6;
+      if (combined.includes('about') || combined.includes('arch')) return 7;
+    } catch (_) {}
+    return 1;
+  }
+
   // 1. Navigation Controller
-  function switchPage(pageNumber) {
+  function switchPage(pageNumber, updateHistory = true) {
+    pageNumber = parseInt(pageNumber, 10) || 1;
+    if (pageNumber < 1 || pageNumber > 7) pageNumber = 1;
+
     for (let i = 1; i <= 7; i++) {
       const view = document.getElementById(`view-${i}`);
       const navItem = document.getElementById(`nav-item-${i}`);
@@ -3819,17 +3852,19 @@
       }
       if (navItem) {
         if (i === pageNumber) {
-          navItem.className = 'nav-item flex items-center gap-3 px-3 py-2 rounded-lg bg-surface-container text-primary font-semibold border-l-2 border-primary transition-colors duration-150 ease-in-out font-label-md text-label-md';
+          navItem.className = 'nav-item cursor-pointer flex items-center gap-3 px-3 py-2 rounded-lg bg-surface-container text-primary font-semibold border-l-2 border-primary transition-colors duration-150 ease-in-out font-label-md text-label-md';
         } else {
-          navItem.className = 'nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 ease-in-out font-label-md text-label-md';
+          navItem.className = 'nav-item cursor-pointer flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant font-medium hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 ease-in-out font-label-md text-label-md';
         }
       }
     }
     document.title = PAGE_TITLES[pageNumber] || "LexisPolicy AI";
     if (pageNumber === 4) loadDocumentLibrary();
     if (pageNumber === 5) loadEvaluationSummary();
-    if (PAGE_HASHES[pageNumber] && window.location.hash !== PAGE_HASHES[pageNumber]) {
-      history.pushState(null, null, PAGE_HASHES[pageNumber]);
+    if (updateHistory && PAGE_HASHES[pageNumber]) {
+      if (window.location.hash !== PAGE_HASHES[pageNumber]) {
+        history.pushState(null, null, PAGE_HASHES[pageNumber]);
+      }
     }
     window.scrollTo(0, 0);
   }
@@ -4411,8 +4446,10 @@
   });
 
   window.addEventListener('hashchange', () => {
-    const page = HASH_TO_PAGE[window.location.hash] || 1;
-    switchPage(page);
+    switchPage(resolvePageFromUrl(), false);
+  });
+  window.addEventListener('popstate', () => {
+    switchPage(resolvePageFromUrl(), false);
   });
 
   // 13. Free-Host Cold-Start Detection & Recovery
@@ -4495,8 +4532,15 @@
         console.warn('Initial auto-login fallback:', e);
       }
     }
-    const initialPage = HASH_TO_PAGE[window.location.hash] || 1;
-    switchPage(initialPage);
+    closeAuthModal();
+
+    // Ensure pointer cursor styling on sidebar navigation items
+    document.querySelectorAll('.nav-item').forEach((item) => {
+      item.style.cursor = 'pointer';
+    });
+
+    const initialPage = resolvePageFromUrl();
+    switchPage(initialPage, false);
     checkColdStartHealth();
     console.log("LexisPolicy AI Studio initialized successfully with 7 reactive layouts.");
   });
